@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LemniWave · Générateur de canevas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #070F18;
+    --surface:   #0D1E2C;
+    --surface2:  #112233;
+    --border:    #1E3A4A;
+    --green:     #2A8C6E;
+    --green-dim: #1A5A45;
+    --green-glow:#2A8C6E44;
+    --text:      #E8F0EC;
+    --muted:     #7A9A8A;
+    --accent:    #3EFFA0;
+    --warn:      #FF6B35;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID BACKGROUND ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 48px 48px;
+    opacity: 0.18;
+    pointer-events: none;
+  }
+
+  /* ── GLOW ORBS ── */
+  .orb {
+    position: fixed; border-radius: 50%;
+    filter: blur(120px); opacity: 0.12;
+    pointer-events: none; z-index: 0;
+  }
+  .orb-1 { width: 600px; height: 600px; background: var(--green); top: -200px; left: -200px; }
+  .orb-2 { width: 400px; height: 400px; background: #1A3A7A; bottom: -100px; right: -100px; }
+
+  /* ── LAYOUT ── */
+  .wrap {
+    position: relative; z-index: 1;
+    max-width: 860px; margin: 0 auto;
+    padding: 0 24px 80px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex; align-items: center; gap: 16px;
+    padding: 36px 0 48px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+  .logo-mark {
+    width: 44px; height: 44px;
+    border: 2px solid var(--green);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 14px; color: var(--green);
+    flex-shrink: 0;
+    box-shadow: 0 0 20px var(--green-glow);
+  }
+  .logo-text h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px; font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+  .logo-text p {
+    font-size: 12px; color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+  .badge {
+    margin-left: auto;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--green); border: 1px solid var(--green-dim);
+    padding: 4px 10px; border-radius: 20px;
+    background: var(--green-glow);
+  }
+
+  /* ── LOGIN SCREEN ── */
+  #login-screen {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    min-height: 60vh; text-align: center;
+    gap: 24px;
+  }
+  #login-screen h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 32px; font-weight: 400;
+  }
+  #login-screen p { color: var(--muted); font-size: 15px; }
+  .login-form {
+    display: flex; gap: 12px; margin-top: 8px;
+    width: 100%; max-width: 400px;
+  }
+  .login-form input {
+    flex: 1; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); font-family: 'DM Mono', monospace;
+    font-size: 14px; padding: 12px 16px;
+    outline: none; transition: border-color .2s;
+    letter-spacing: 0.1em;
+  }
+  .login-form input:focus { border-color: var(--green); }
+  #login-error {
+    color: var(--warn); font-size: 13px;
+    font-family: 'DM Mono', monospace;
+    display: none; margin-top: -8px;
+  }
+
+  /* ── MAIN APP ── */
+  #app { display: none; }
+
+  /* ── SECTION LABEL ── */
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--green);
+    margin-bottom: 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-label::after {
+    content: ''; flex: 1;
+    height: 1px; background: var(--border);
+  }
+
+  /* ── DIMENSION CARDS ── */
+  .dimensions {
+    display: grid; gap: 24px;
+    grid-template-columns: 1fr 1fr;
+  }
+  @media (max-width: 640px) { .dimensions { grid-template-columns: 1fr; } }
+
+  .dim-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+    transition: border-color .2s;
+  }
+  .dim-card:focus-within { border-color: var(--green); }
+
+  .dim-header {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 14px;
+  }
+  .dim-pill {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 8px; border-radius: 4px;
+  }
+  .pill-p { background: #1A3A2A; color: #4AFFA0; }
+  .pill-i { background: #2A2A3A; color: #8080FF; }
+  .pill-v { background: #3A2A1A; color: #FFB060; }
+  .pill-c { background: #1A3A4A; color: #60C0FF; grid-column: 1 / -1; }
+
+  .dim-card h3 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 17px; font-weight: 400;
+  }
+  .dim-card p.hint {
+    font-size: 12px; color: var(--muted); margin-bottom: 12px;
+    line-height: 1.5;
+  }
+
+  textarea {
+    width: 100%; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); font-family: 'Outfit', sans-serif;
+    font-size: 14px; line-height: 1.6;
+    padding: 12px 14px; resize: vertical;
+    min-height: 120px; outline: none;
+    transition: border-color .2s;
+  }
+  textarea:focus { border-color: var(--green); }
+  textarea::placeholder { color: var(--muted); font-style: italic; }
+
+  /* Contexte card spans full width */
+  .dim-card.full { grid-column: 1 / -1; }
+
+  /* ── RESPONSE DOMINANTE ── */
+  .response-grid {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-top: 12px;
+  }
+  .resp-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 6px 14px; border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent; color: var(--muted);
+    cursor: pointer; transition: all .15s;
+  }
+  .resp-btn:hover { border-color: var(--green); color: var(--text); }
+  .resp-btn.active {
+    background: var(--green); border-color: var(--green);
+    color: #000; font-weight: 500;
+  }
+
+  /* ── GENERATE BTN ── */
+  .generate-wrap {
+    margin-top: 36px; text-align: center;
+  }
+  .btn-generate {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px; letter-spacing: 0.12em;
+    text-transform: uppercase;
+    background: var(--green); color: #000;
+    border: none; border-radius: 8px;
+    padding: 14px 40px; cursor: pointer;
+    transition: all .2s;
+    box-shadow: 0 0 30px var(--green-glow);
+  }
+  .btn-generate:hover {
+    background: var(--accent);
+    box-shadow: 0 0 50px #3EFFA055;
+    transform: translateY(-1px);
+  }
+  .btn-generate:disabled {
+    opacity: 0.4; cursor: not-allowed;
+    transform: none; box-shadow: none;
+  }
+
+  /* ── LOADING ── */
+  #loading {
+    display: none; text-align: center;
+    padding: 48px 0; color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px; letter-spacing: 0.1em;
+  }
+  .spinner {
+    width: 32px; height: 32px;
+    border: 2px solid var(--border);
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-msg { animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:.5} 50%{opacity:1} }
+
+  /* ── RESULT ── */
+  #result-section { display: none; margin-top: 48px; }
+
+  .result-toolbar {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .btn-copy, .btn-pdf, .btn-reset {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 8px 16px; border-radius: 6px;
+    cursor: pointer; transition: all .15s; border: none;
+  }
+  .btn-copy {
+    background: var(--surface2); color: var(--green);
+    border: 1px solid var(--green-dim);
+  }
+  .btn-copy:hover { background: var(--green-glow); }
+  .btn-pdf {
+    background: var(--surface2); color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-pdf:hover { color: var(--text); border-color: var(--muted); }
+  .btn-reset {
+    background: transparent; color: var(--muted);
+    border: 1px solid var(--border); margin-left: auto;
+  }
+  .btn-reset:hover { color: var(--warn); border-color: var(--warn); }
+
+  .result-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px 36px;
+    line-height: 1.75;
+    white-space: pre-wrap;
+    font-size: 14px;
+  }
+
+  /* Markdown-like rendering */
+  .result-box h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px; font-weight: 400;
+    color: var(--text); margin: 32px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .result-box h2:first-child { margin-top: 0; }
+  .result-box h3 {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--green);
+    margin: 24px 0 8px;
+  }
+  .result-box h4 {
+    font-size: 15px; font-weight: 500;
+    color: var(--text); margin: 16px 0 6px;
+  }
+  .result-box p { margin-bottom: 10px; color: var(--text); }
+  .result-box strong { color: var(--accent); font-weight: 500; }
+  .result-box em { color: var(--muted); font-style: italic; }
+  .result-box .session-block {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--green);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 12px 0;
+  }
+  .result-box .vigilance {
+    background: #2A0E00;
+    border: 1px solid #5A2200;
+    border-left: 3px solid var(--warn);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 16px 0;
+    color: #FFA070;
+    font-size: 13px;
+  }
+  .copy-toast {
+    position: fixed; bottom: 32px; left: 50%;
+    transform: translateX(-50%);
+    background: var(--green); color: #000;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px; letter-spacing: 0.1em;
+    padding: 10px 24px; border-radius: 20px;
+    opacity: 0; transition: opacity .3s;
+    pointer-events: none;
+  }
+  .copy-toast.show { opacity: 1; }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center;
+    padding: 32px 0 0;
+    border-top: 1px solid var(--border);
+    margin-top: 64px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 0.1em;
+    color: var(--muted); text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<div class="wrap">
+  <header>
+    <div class="logo-mark">∞</div>
+    <div class="logo-text">
+      <h1>LemniWave<sup style="font-size:10px;color:var(--green)">®</sup></h1>
+      <p>Résonance Somatique™</p>
+    </div>
+    <div class="badge">Générateur de canevas</div>
+  </header>
+
+  <!-- LOGIN -->
+  <div id="login-screen">
+    <div>
+      <h2>Accès facilitateur</h2>
+      <p>Outil interne — saisir le mot de passe d'accès</p>
+    </div>
+    <div class="login-form">
+      <input type="password" id="pwd-input" placeholder="Mot de passe" autocomplete="off">
+      <button class="btn-generate" onclick="checkLogin()" style="padding:12px 20px;white-space:nowrap">Entrer</button>
+    </div>
+    <div id="login-error">Mot de passe incorrect</div>
+  </div>
+
+  <!-- APP -->
+  <div id="app">
+
+    <div class="section-label">Observations du testeur</div>
+
+    <div class="dimensions">
+
+      <!-- Proprioception -->
+      <div class="dim-card">
+        <div class="dim-header">
+          <span class="dim-pill pill-p">P</span>
+          <h3>Proprioception</h3>
+        </div>
+        <p class="hint">Position du corps, ancrage, appuis, mouvements, tensions musculaires perçues</p>
+        <textarea id="obs-proprio" placeholder="Ex : épaules rentrées, difficulté à sentir les pieds au sol, posture affaissée, agitation des mains, tension dans la nuque..."></textarea>
+      </div>
+
+      <!-- Intéroception -->
+      <div class="dim-card">
+        <div class="dim-header">
+          <span class="dim-pill pill-i">I</span>
+          <h3>Intéroception</h3>
+        </div>
+        <p class="hint">Signaux internes — ventre, souffle, chaleur, pulsation, sensations viscérales</p>
+        <textarea id="obs-intero" placeholder="Ex : respiration haute et courte, chaleur dans le plexus, ventre noué, peu de perception interne, bâillements, glouglous..."></textarea>
+      </div>
+
+      <!-- Vestibulaire -->
+      <div class="dim-card">
+        <div class="dim-header">
+          <span class="dim-pill pill-v">V</span>
+          <h3>Vestibulaire</h3>
+        </div>
+        <p class="hint">Regard, orientation spatiale, équilibre, mouvement de tête, rapport à l'espace</p>
+        <textarea id="obs-vestib" placeholder="Ex : regard fuyant ou fixé, difficultés à tenir le regard latéral, oeillères marquées, sensibilité au mouvement, mauvaise tolérance à l'espace ouvert..."></textarea>
+      </div>
+
+      <!-- Comportement -->
+      <div class="dim-card">
+        <div class="dim-header">
+          <span class="dim-pill pill-c">C</span>
+          <h3>Comportement observable</h3>
+        </div>
+        <p class="hint">Ce que tu as vu en session — rythme, parole, réactions, patterns</p>
+        <textarea id="obs-comport" placeholder="Ex : parle vite, coupe les phrases, note pendant la session, cherche à analyser, s'effondre dans les silences, répond 'ça va' en boucle..."></textarea>
+      </div>
+
+      <!-- Contexte -->
+      <div class="dim-card full">
+        <div class="dim-header">
+          <span class="dim-pill" style="background:#1A2A3A;color:#A0C0E0">Ctx</span>
+          <h3>Contexte et problématique déclarée</h3>
+        </div>
+        <p class="hint">Ce que la personne a dit — en ses propres mots — et ce que tu as perçu au-delà</p>
+        <textarea id="obs-context" placeholder="Ex : 'je n'arrive plus à m'arrêter', burnout depuis 6 mois, praticienne qui s'oublie, entrepreneur en surcharge, anxiété depuis l'enfance..." style="min-height:90px"></textarea>
+      </div>
+
+    </div>
+
+    <!-- Réponse dominante -->
+    <div style="margin-top: 28px;">
+      <div class="section-label">Réponse dominante perçue</div>
+      <div class="response-grid">
+        <button class="resp-btn" onclick="toggleResp(this,'Fight')">Fight — agression/contrôle</button>
+        <button class="resp-btn" onclick="toggleResp(this,'Flight')">Flight — fuite/agitation</button>
+        <button class="resp-btn" onclick="toggleResp(this,'Freeze')">Freeze — figement/sous-activation</button>
+        <button class="resp-btn" onclick="toggleResp(this,'Fawn')">Fawn — effacement/compliance</button>
+        <button class="resp-btn" onclick="toggleResp(this,'Mixte')">Mixte / incertain</button>
+      </div>
+    </div>
+
+    <div class="generate-wrap">
+      <button class="btn-generate" id="btn-gen" onclick="generateCanevas()">
+        Générer le canevas 3 sessions →
+      </button>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading">
+      <div class="spinner"></div>
+      <div class="loading-msg" id="loading-msg">Analyse des observations en cours...</div>
+    </div>
+
+    <!-- Result -->
+    <div id="result-section">
+      <div class="result-toolbar">
+        <div class="section-label" style="margin-bottom:0;flex:1">Canevas généré</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-copy" onclick="copyResult()">Copier</button>
+          <button class="btn-pdf" onclick="window.print()">Imprimer / PDF</button>
+          <button class="btn-reset" onclick="resetApp()">↩ Nouveau</button>
+        </div>
+      </div>
+      <div class="result-box" id="result-box"></div>
+    </div>
+
+  </div><!-- end app -->
+
+  <footer>LemniWave® · Résonance Somatique™ · Usage interne facilitateur</footer>
+</div>
+
+<div class="copy-toast" id="copy-toast">Copié dans le presse-papier</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+// These values are injected by Netlify environment variables at build time
+// Set LEMNIWAVE_PASSWORD and LEMNIWAVE_API_KEY in Netlify dashboard
+const APP_PASSWORD = window.__ENV__?.PASSWORD || 'LEMNIWAVE2026';
+const API_KEY      = window.__ENV__?.API_KEY   || '';
+
+// ── AUTH ────────────────────────────────────────────────────────────────────
+function checkLogin() {
+  const val = document.getElementById('pwd-input').value.trim();
+  if (val === APP_PASSWORD) {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+  } else {
+    document.getElementById('login-error').style.display = 'block';
+    document.getElementById('pwd-input').value = '';
+    document.getElementById('pwd-input').focus();
+  }
+}
+document.getElementById('pwd-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') checkLogin();
+});
+
+// ── RESPONSE TOGGLE ──────────────────────────────────────────────────────────
+let selectedResp = '';
+function toggleResp(btn, val) {
+  document.querySelectorAll('.resp-btn').forEach(b => b.classList.remove('active'));
+  if (selectedResp === val) { selectedResp = ''; return; }
+  btn.classList.add('active');
+  selectedResp = val;
+}
+
+// ── LOADING MESSAGES ─────────────────────────────────────────────────────────
+const loadMsgs = [
+  'Analyse des observations en cours...',
+  'Identification des axes prioritaires...',
+  'Construction du canevas 3 sessions...',
+  'Calibration des exercices SHIFT...',
+  'Finalisation des consignes Daily5...'
+];
+let msgIdx = 0, msgInterval;
+function cycleMessages() {
+  msgInterval = setInterval(() => {
+    msgIdx = (msgIdx + 1) % loadMsgs.length;
+    document.getElementById('loading-msg').textContent = loadMsgs[msgIdx];
+  }, 2200);
+}
+
+// ── BUILD PROMPT ──────────────────────────────────────────────────────────────
+function buildPrompt() {
+  const proprio  = document.getElementById('obs-proprio').value.trim();
+  const intero   = document.getElementById('obs-intero').value.trim();
+  const vestib   = document.getElementById('obs-vestib').value.trim();
+  const comport  = document.getElementById('obs-comport').value.trim();
+  const context  = document.getElementById('obs-context').value.trim();
+  const reponse  = selectedResp || 'Non précisé';
+
+  return `Tu es un expert de la méthode LemniWave® (Résonance Somatique™), méthode de régulation neuro-somatique fondée sur 3 piliers sensoriels (proprioception, intéroception, vestibulaire) et le protocole SCAN–SHIFT–STAY.
+
+La Daily5 est la routine de pratique quotidienne du testeur, séquencée en 6 étapes :
+1. Rupture de pattern — mobilisation croisée mains/pieds (proprioception)
+2. Respiration haute + rotation cervicale (vestibulaire)
+3. Contrôle du regard latéral (vestibulaire/oculomoteur)
+4. Regard panoramique (neuroception)
+5. Polarités intéroceptives — nombril + plexus (intéroception viscérale)
+6. STAY — densité et intégration (tous systèmes)
+
+Les 4 axes LemniWave :
+- Gravitaire : appuis, poids, ancrage
+- Environnemental : vestibulaire, regard, orientation spatiale
+- Viscéral : intéroception, nombril, plexus
+- Structurel : posture, verticalité, tension profonde
+
+---
+
+OBSERVATIONS DU FACILITATEUR
+
+Proprioception : ${proprio || 'Non renseigné'}
+Intéroception : ${intero || 'Non renseigné'}
+Vestibulaire : ${vestib || 'Non renseigné'}
+Comportement observable : ${comport || 'Non renseigné'}
+Contexte / problématique : ${context || 'Non renseigné'}
+Réponse dominante perçue : ${reponse}
+
+---
+
+Sur la base de ces observations, génère un canevas de travail complet en 3 sessions 1:1 (45 min chacune, une semaine d'intervalle).
+
+FORMAT EXACT À RESPECTER :
+
+## Lecture du profil
+[2-3 phrases : ce que les observations révèlent sur l'état du système nerveux. Nommer le pattern dominant et les axes prioritaires. Pas de jargon inutile.]
+
+## Point de vigilance
+[1 alerte concrète pour le facilitateur — ce qu'il ne faut pas faire avec ce profil spécifique]
+
+## Session 1 — [titre évocateur]
+**Objectif :** [ce que cette session doit produire comme expérience]
+**SCAN :** [question ou orientation d'attention — pas d'exercice, juste la direction du regard intérieur]
+**SHIFT :** [1 ou 2 exercices Daily5 précis à utiliser, dans quel ordre, pourquoi ce choix]
+**STAY :** [comment conduire l'intégration — durée, posture, ce qu'on observe]
+**Consigne Daily5 :** [quels exercices pratiquer seul cette semaine, à quel moment, avec quel déclencheur]
+
+## Session 2 — [titre évocateur]
+[même structure]
+
+## Session 3 — [titre évocateur]
+[même structure]
+
+## Signal de progression attendu
+[Comment le facilitateur sait que les 3 sessions ont produit un effet — 2-3 signes corporels ou comportementaux concrets, observables sans questionnaire]
+
+Ton IMPÉRATIF : la réponse doit être précise, actionnable, ancrée dans les observations réelles fournies. Pas de généralités. Chaque recommandation doit découler directement des signaux observés.`;
+}
+
+// ── RENDER RESULT ─────────────────────────────────────────────────────────────
+function renderMarkdown(text) {
+  return text
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^#### (.+)$/gm, '<h4>$1</h4>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^(---|\*\*\*|___)$/gm, '<hr style="border:none;border-top:1px solid var(--border);margin:20px 0">')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/^(?!<[h|p|h])/gm, '')
+    .replace(/(Point de vigilance[\s\S]*?)(?=##|$)/m, (m) =>
+      `<div class="vigilance">${m.replace(/<\/?[^>]+(>|$)/g,'').trim()}</div>`
+    );
+}
+
+// ── GENERATE ─────────────────────────────────────────────────────────────────
+async function generateCanevas() {
+  const btn = document.getElementById('btn-gen');
+  btn.disabled = true;
+  document.getElementById('result-section').style.display = 'none';
+  document.getElementById('loading').style.display = 'block';
+  msgIdx = 0;
+  document.getElementById('loading-msg').textContent = loadMsgs[0];
+  cycleMessages();
+
+  const prompt = buildPrompt();
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': API_KEY,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1800,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!res.ok) throw new Error(`API error ${res.status}`);
+    const data = await res.json();
+    const text = data.content?.[0]?.text || '';
+
+    clearInterval(msgInterval);
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('result-section').style.display = 'block';
+
+    const box = document.getElementById('result-box');
+    box.innerHTML = renderMarkdown(text);
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    // Store raw text for copy
+    box.dataset.raw = text;
+
+  } catch (err) {
+    clearInterval(msgInterval);
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('result-box').innerHTML =
+      `<div class="vigilance">Erreur de génération : ${err.message}<br><small>Vérifier la clé API dans la configuration Netlify.</small></div>`;
+    document.getElementById('result-section').style.display = 'block';
+  }
+
+  btn.disabled = false;
+}
+
+// ── COPY ──────────────────────────────────────────────────────────────────────
+function copyResult() {
+  const raw = document.getElementById('result-box').dataset.raw || '';
+  navigator.clipboard.writeText(raw).then(() => {
+    const toast = document.getElementById('copy-toast');
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2200);
+  });
+}
+
+// ── RESET ─────────────────────────────────────────────────────────────────────
+function resetApp() {
+  ['obs-proprio','obs-intero','obs-vestib','obs-comport','obs-context']
+    .forEach(id => document.getElementById(id).value = '');
+  document.querySelectorAll('.resp-btn').forEach(b => b.classList.remove('active'));
+  selectedResp = '';
+  document.getElementById('result-section').style.display = 'none';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+
+<!-- Print styles -->
+<style>
+@media print {
+  body { background: white; color: black; }
+  body::before, .orb, header .badge, .result-toolbar, footer { display: none; }
+  .result-box { border: none; padding: 0; color: black; }
+  .result-box h2 { color: #1A3A4A; border-color: #ccc; }
+  .result-box h3 { color: #2A8C6E; }
+  .result-box strong { color: #1A3A4A; }
+  .result-box .vigilance { background: #fff0e8; color: #7A2A00; border-color: #D05000; }
+  #login-screen, .dimensions, .response-grid, .generate-wrap, #loading { display: none !important; }
+  #app, #result-section { display: block !important; }
+}
+</style>
+
+</body>
+</html>
